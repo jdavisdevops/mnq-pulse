@@ -52,10 +52,10 @@ def ensure_photo() -> Path:
 
 
 def decode_frame(photo: Path) -> np.ndarray:
-    """Closer portrait of the same bronze. Sword and both scale pans stay in frame."""
+    """The head fills the frame, so one eye is large enough to read."""
     cmd = [
         "ffmpeg", "-v", "error", "-i", str(photo),
-        "-vf", "crop=1238:2200:250:180,scale=1080:1920",
+        "-vf", "crop=340:605:655:270,scale=1080:1920",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
     ]
     result = subprocess.run(cmd, capture_output=True)
@@ -124,10 +124,11 @@ def paint(photo: np.ndarray, weave: np.ndarray) -> np.ndarray:
     height, width, _ = photo.shape
     ys = np.arange(height, dtype=np.float32)[:, None]
     xs = np.arange(width, dtype=np.float32)[None, :]
-    # Left eye on the closer crop. The disk is larger than the carved eye
-    # so the cycle weave is a primary form at phone size.
-    eye_x, eye_y = 500.0, 278.0
-    radius_x, radius_y = 168.0, 150.0
+    # Viewer's-left eye only. Source socket is about (790, 500) on the
+    # 1920x2880 photograph; this crop maps it here. The disk stays inside
+    # that socket: it does not reach the brow, the other eye, or the mouth.
+    eye_x, eye_y = 436.0, 786.0
+    radius_x, radius_y = 58.0, 42.0
 
     ex = (xs - eye_x) / radius_x
     ey = (ys - eye_y) / radius_y
@@ -146,42 +147,39 @@ def paint(photo: np.ndarray, weave: np.ndarray) -> np.ndarray:
     iris = np.clip(iris * (0.85 + 0.4 * light)[..., None], 0.0, 1.0)
     iris_zone = 1.0 - smooth(0.82, 1.0, eye_u)
     pupil = 1.0 - smooth(0.18, 0.32, eye_u)
-    catch = np.exp(-0.5 * (((xs - (eye_x - 28)) / 12.0) ** 2 + ((ys - (eye_y - 32)) / 8.0) ** 2))
-    catch *= eye_u < 0.42
+    catch = np.exp(-0.5 * (((xs - (eye_x - 14)) / 7.0) ** 2 + ((ys - (eye_y - 10)) / 5.0) ** 2))
+    catch *= eye_u < 0.45
 
     eye = iris * (1.0 - 0.94 * pupil)[..., None]
     eye = eye + np.array([0.95, 0.90, 0.78], dtype=np.float32) * catch[..., None] * 0.55
-    # Keep the disk on the head. A brightness gate was letting the carved lid show through.
-    head = np.clip((xs - 400.0) / 28.0, 0.0, 1.0) * np.clip((660.0 - xs) / 28.0, 0.0, 1.0)
-    head = head * np.clip((ys - 175.0) / 22.0, 0.0, 1.0) * np.clip((430.0 - ys) / 24.0, 0.0, 1.0)
-    eye_alpha = iris_zone * head
+    eye_alpha = iris_zone
     image = photo * (1.0 - eye_alpha)[..., None] + eye * eye_alpha[..., None]
 
-    # Cloth over the other eye, and a hem across the top of the open iris.
-    # The colored ring stays visible. The carved right lid is overwritten.
-    smeared = box_mean(photo, 22)
-    # The other carved eye is near (550, 280). Cloth covers it and meets a hem over the open iris.
-    right = np.exp(-0.5 * (((xs - 552.0) / 48.0) ** 2 + ((ys - 282.0) / 26.0) ** 2))
-    brow = np.exp(-0.5 * (((xs - 500.0) / 150.0) ** 2 + ((ys - 232.0) / 16.0) ** 2))
-    on_face = np.clip((xs - 430.0) / 16.0, 0.0, 1.0) * np.clip((640.0 - xs) / 16.0, 0.0, 1.0)
-    cloth_alpha = np.clip(np.maximum(right * 1.6, brow) * on_face, 0.0, 1.0)
-    cloth = smeared * np.array([0.36, 0.39, 0.42], dtype=np.float32)
+    # Cloth blindfold. It covers the other eye and crosses above the open iris.
+    # The iris ellipse is the opening, so the weave is only the eye.
+    smeared = box_mean(photo, 14)
+    on_face = np.clip((xs - 380.0) / 16.0, 0.0, 1.0) * np.clip((760.0 - xs) / 20.0, 0.0, 1.0)
+    # A thin cloth hem along the top of the open iris, and a fuller cloth over the other eye.
+    band_y = eye_y - 34.0
+    band = (1.0 - smooth(7.0, 13.0, np.abs(ys - band_y))) * on_face
+    opening = (eye_u < 1.08).astype(np.float32)
+    right = np.exp(-0.5 * (((xs - (eye_x + 205.0)) / 48.0) ** 2 + ((ys - eye_y) / 30.0) ** 2))
+    cloth_alpha = np.clip(np.maximum(band * (1.0 - opening) * 0.85, right * 1.35), 0.0, 1.0)
+    cloth = smeared * np.array([0.48, 0.52, 0.55], dtype=np.float32)
     image = image * (1.0 - cloth_alpha)[..., None] + cloth * cloth_alpha[..., None]
-    hem = np.exp(-0.5 * ((ys - 248.0) / 2.0) ** 2) * on_face * np.clip((eye_x + 20.0 - xs) / 40.0 + 1.0, 0.0, 1.0)
-    image = np.clip(image + np.float32(0.2) * hem[..., None], 0.0, 1.0)
 
     # Thread the cycle weave through the lit edges of the skirt.
     lum = photo.mean(axis=2)
     red, green, blue = photo[..., 0], photo[..., 1], photo[..., 2]
     bronze = (blue + 0.04 > red) & (green + 0.02 > red * 0.9) & (lum > 0.04) & (lum < 0.55)
-    cloth_region = (ys > 520.0) & (ys < 1680.0) & bronze & (xs > 180.0) & (xs < 980.0)
+    cloth_region = (ys > 1480.0) & bronze & (xs > 60.0) & (xs < 1020.0)
     blur = box_mean(photo, 6).mean(axis=2)
     fold = np.clip((lum - blur) * 7.0, 0.0, 1.0).astype(np.float32)
     # One step around the ring per few pixels of cloth, so each fold
     # carries amber, white-gold, crimson, and teal from the real fiber.
     lut = fiber_lut(weave)
     thread = sample_lut(lut, ys * 0.85 + xs * 0.22)
-    thread_alpha = fold * cloth_region * np.float32(0.9)
+    thread_alpha = fold * cloth_region * np.float32(1.0)
     image = np.clip(image + thread * thread_alpha[..., None], 0.0, 1.0)
 
     return np.clip(image, 0.0, 1.0).astype(np.float32)
