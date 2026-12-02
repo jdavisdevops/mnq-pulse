@@ -27,9 +27,6 @@ PHOTO_URL = (
 )
 PHOTO_CACHE = Path("/tmp/justice-eye-frankfurt.jpg")
 
-# Source photo is 1920x2880. Output is a 1080x1920 slice of a 1280x1920 scale.
-SCALE = 1920 / 2880
-CROP_X = 70
 
 def load_cycle():
     spec = importlib.util.spec_from_file_location("mnq_capitalist_cycle", CYCLE_PATH)
@@ -55,10 +52,10 @@ def ensure_photo() -> Path:
 
 
 def decode_frame(photo: Path) -> np.ndarray:
-    """Scale to the portrait and crop so the sword and the scales both stay."""
+    """Closer portrait of the same bronze. Sword and both scale pans stay in frame."""
     cmd = [
         "ffmpeg", "-v", "error", "-i", str(photo),
-        "-vf", f"scale=1280:1920,crop=1080:1920:{CROP_X}:0",
+        "-vf", "crop=1238:2200:250:180,scale=1080:1920",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
     ]
     result = subprocess.run(cmd, capture_output=True)
@@ -127,10 +124,10 @@ def paint(photo: np.ndarray, weave: np.ndarray) -> np.ndarray:
     height, width, _ = photo.shape
     ys = np.arange(height, dtype=np.float32)[:, None]
     xs = np.arange(width, dtype=np.float32)[None, :]
-    # Output pixels on the framed photograph. The carved left eye sits
-    # near (488, 328); the mouth is near y 375. Keep the iris above it.
-    eye_x, eye_y = 478.0, 326.0
-    radius_x, radius_y = 52.0, 40.0
+    # Left eye on the closer crop. The disk is larger than the carved eye
+    # so the cycle weave is a primary form at phone size.
+    eye_x, eye_y = 500.0, 278.0
+    radius_x, radius_y = 168.0, 150.0
 
     ex = (xs - eye_x) / radius_x
     ey = (ys - eye_y) / radius_y
@@ -146,50 +143,38 @@ def paint(photo: np.ndarray, weave: np.ndarray) -> np.ndarray:
 
     # Upper-left light, matching the open sky on the photograph.
     light = np.clip(0.62 + 0.45 * (-ex * 0.35 - ey * 0.55), 0.35, 1.15).astype(np.float32)
-    iris = iris * (0.72 + 0.55 * light)[..., None]
-    iris_zone = 1.0 - smooth(0.70, 1.0, eye_u)
-    pupil = 1.0 - smooth(0.20, 0.34, eye_u)
-    catch = np.exp(-0.5 * (((xs - (eye_x - 10)) / 5.0) ** 2 + ((ys - (eye_y - 12)) / 3.5) ** 2))
-    catch *= eye_u < 0.4
+    iris = np.clip(iris * (0.85 + 0.4 * light)[..., None], 0.0, 1.0)
+    iris_zone = 1.0 - smooth(0.82, 1.0, eye_u)
+    pupil = 1.0 - smooth(0.18, 0.32, eye_u)
+    catch = np.exp(-0.5 * (((xs - (eye_x - 28)) / 12.0) ** 2 + ((ys - (eye_y - 32)) / 8.0) ** 2))
+    catch *= eye_u < 0.42
 
-    eye = iris * iris_zone[..., None]
-    eye = eye * (1.0 - 0.95 * pupil)[..., None]
-    eye = eye + np.array([0.95, 0.90, 0.78], dtype=np.float32) * catch[..., None] * 0.65
-    # Stop at the cheek. The disk must not float into the sky or the mouth.
-    on_face = np.clip((xs - 430.0) / 20.0, 0.0, 1.0) * np.clip((545.0 - xs) / 22.0, 0.0, 1.0)
-    on_face = on_face * np.clip((ys - 288.0) / 14.0, 0.0, 1.0) * np.clip((372.0 - ys) / 14.0, 0.0, 1.0)
-    eye_alpha = iris_zone * on_face
+    eye = iris * (1.0 - 0.94 * pupil)[..., None]
+    eye = eye + np.array([0.95, 0.90, 0.78], dtype=np.float32) * catch[..., None] * 0.55
+    # Keep the disk on the head. A brightness gate was letting the carved lid show through.
+    head = np.clip((xs - 400.0) / 28.0, 0.0, 1.0) * np.clip((660.0 - xs) / 28.0, 0.0, 1.0)
+    head = head * np.clip((ys - 175.0) / 22.0, 0.0, 1.0) * np.clip((430.0 - ys) / 24.0, 0.0, 1.0)
+    eye_alpha = iris_zone * head
     image = photo * (1.0 - eye_alpha)[..., None] + eye * eye_alpha[..., None]
 
-    # The eyelid is a bright line. A luminance mask keeps that line, so the
-    # replacement is a hard oval of blurred bronze with no luminance gate.
-    on_bronze = 1.0 - smooth(0.40, 0.58, photo.mean(axis=2))
-    fill = np.array([0.22, 0.25, 0.30], dtype=np.float32)
-    disk = ((xs - 532.0) / 32.0) ** 2 + ((ys - 332.0) / 16.0) ** 2
-    in_box = np.clip((xs - 498.0) / 6.0, 0.0, 1.0) * np.clip((572.0 - xs) / 8.0, 0.0, 1.0)
-    in_box = in_box * np.clip((ys - 308.0) / 5.0, 0.0, 1.0) * np.clip((356.0 - ys) / 6.0, 0.0, 1.0)
-    erase = np.clip(1.8 - disk, 0.0, 1.0) * in_box
-    donor = fill + np.zeros_like(photo)
-    image = image * (1.0 - erase)[..., None] + donor * erase[..., None]
-
-    # Blindfold: the same bronze, darkened, across both eyes. It stops at the
-    # temples. The open iris looks out under the hem.
-    across = np.clip((xs - 460.0) / 12.0, 0.0, 1.0) * np.clip((575.0 - xs) / 14.0, 0.0, 1.0)
-    cover = smooth(304.0, 314.0, ys) * (1.0 - smooth(342.0, 354.0, ys))
-    band = cover * across * on_bronze
-    under = smooth(318.0, 330.0, ys)
-    left = np.clip((eye_x + 16.0 - xs) / 12.0, 0.0, 1.0)
-    opening = np.clip(under * left * np.exp(-0.5 * ((xs - eye_x) / 24.0) ** 2) * 1.6, 0.0, 1.0)
-    cloth_alpha = np.clip(band * 1.15, 0.0, 1.0) * (1.0 - opening)
-    # Darken, but keep the replaced skin flat so the lid cannot come back.
-    cloth = image * np.array([0.42, 0.45, 0.47], dtype=np.float32)
+    # Cloth over the other eye, and a hem across the top of the open iris.
+    # The colored ring stays visible. The carved right lid is overwritten.
+    smeared = box_mean(photo, 22)
+    # The other carved eye is near (550, 280). Cloth covers it and meets a hem over the open iris.
+    right = np.exp(-0.5 * (((xs - 552.0) / 48.0) ** 2 + ((ys - 282.0) / 26.0) ** 2))
+    brow = np.exp(-0.5 * (((xs - 500.0) / 150.0) ** 2 + ((ys - 232.0) / 16.0) ** 2))
+    on_face = np.clip((xs - 430.0) / 16.0, 0.0, 1.0) * np.clip((640.0 - xs) / 16.0, 0.0, 1.0)
+    cloth_alpha = np.clip(np.maximum(right * 1.6, brow) * on_face, 0.0, 1.0)
+    cloth = smeared * np.array([0.36, 0.39, 0.42], dtype=np.float32)
     image = image * (1.0 - cloth_alpha)[..., None] + cloth * cloth_alpha[..., None]
+    hem = np.exp(-0.5 * ((ys - 248.0) / 2.0) ** 2) * on_face * np.clip((eye_x + 20.0 - xs) / 40.0 + 1.0, 0.0, 1.0)
+    image = np.clip(image + np.float32(0.2) * hem[..., None], 0.0, 1.0)
 
     # Thread the cycle weave through the lit edges of the skirt.
     lum = photo.mean(axis=2)
     red, green, blue = photo[..., 0], photo[..., 1], photo[..., 2]
     bronze = (blue + 0.04 > red) & (green + 0.02 > red * 0.9) & (lum > 0.04) & (lum < 0.55)
-    cloth_region = (ys > 560.0) & (ys < 1520.0) & bronze & (xs > 220.0) & (xs < 920.0)
+    cloth_region = (ys > 520.0) & (ys < 1680.0) & bronze & (xs > 180.0) & (xs < 980.0)
     blur = box_mean(photo, 6).mean(axis=2)
     fold = np.clip((lum - blur) * 7.0, 0.0, 1.0).astype(np.float32)
     # One step around the ring per few pixels of cloth, so each fold
