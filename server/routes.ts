@@ -61,7 +61,10 @@ export async function fetchEconomicCalendar(apiKey: string, fetchImpl: typeof fe
   try {
     const url = `https://finnhub.io/api/v1/calendar/economic?from=${from}&to=${to}&token=${apiKey}`;
     const resp = await fetchImpl(url);
-    if (!resp.ok) return [];
+    if (!resp.ok) {
+      console.error(`calendar: HTTP ${resp.status}`);
+      return [];
+    }
     const data = await resp.json() as { economicCalendar?: Array<{
       event: string; country: string; time: string; impact: string;
       estimate?: string; prev?: string; actual?: string; unit?: string;
@@ -85,7 +88,8 @@ export async function fetchEconomicCalendar(apiKey: string, fetchImpl: typeof fe
           unit: e.unit || null,
         };
       });
-  } catch {
+  } catch (err) {
+    console.error(describeFailure("calendar", err));
     return [];
   }
 }
@@ -93,18 +97,24 @@ export async function fetchEconomicCalendar(apiKey: string, fetchImpl: typeof fe
 export const NEWS_CATEGORIES = ["general", "forex"];
 export const NEWS_TICKERS = ["QQQ", "NVDA", "MSFT"];
 
+type NewsFetchResult = { items: InsertNewsItem[]; error?: string };
+
+function describeFailure(label: string, err: unknown): string {
+  return `${label}: ${err instanceof Error ? err.message : String(err)}`;
+}
+
 type FinnhubArticle = {
   id: number; headline: string; summary: string; source: string;
   url: string; datetime: number;
 };
 
-async function fetchCategoryNews(category: string, apiKey: string, fetchImpl: typeof fetch): Promise<InsertNewsItem[]> {
+async function fetchCategoryNews(category: string, apiKey: string, fetchImpl: typeof fetch): Promise<NewsFetchResult> {
   try {
     const url = `https://finnhub.io/api/v1/news?category=${category}&token=${apiKey}`;
     const resp = await fetchImpl(url);
-    if (!resp.ok) return [];
+    if (!resp.ok) return { items: [], error: `news ${category}: HTTP ${resp.status}` };
     const articles = await resp.json() as FinnhubArticle[];
-    return articles.map(a => {
+    const items = articles.map(a => {
       const text = `${a.headline} ${a.summary || ""}`;
       return {
         id: `fn-${a.id}`,
@@ -117,19 +127,20 @@ async function fetchCategoryNews(category: string, apiKey: string, fetchImpl: ty
         impact: classifyImpact(text),
       };
     });
-  } catch {
-    return [];
+    return { items };
+  } catch (err) {
+    return { items: [], error: describeFailure(`news ${category}`, err) };
   }
 }
 
-async function fetchTickerNews(ticker: string, apiKey: string, fetchImpl: typeof fetch): Promise<InsertNewsItem[]> {
+async function fetchTickerNews(ticker: string, apiKey: string, fetchImpl: typeof fetch): Promise<NewsFetchResult> {
   const today = new Date().toISOString().split("T")[0];
   try {
     const url = `https://finnhub.io/api/v1/company-news?symbol=${ticker}&from=${today}&to=${today}&token=${apiKey}`;
     const resp = await fetchImpl(url);
-    if (!resp.ok) return [];
+    if (!resp.ok) return { items: [], error: `news ${ticker}: HTTP ${resp.status}` };
     const articles = await resp.json() as FinnhubArticle[];
-    return articles.slice(0, 5).map(a => ({
+    const items = articles.slice(0, 5).map(a => ({
       id: `fn-${ticker}-${a.id}`,
       headline: a.headline,
       summary: a.summary || null,
@@ -139,17 +150,21 @@ async function fetchTickerNews(ticker: string, apiKey: string, fetchImpl: typeof
       category: "earnings",
       impact: classifyImpact(`${a.headline} ${a.summary || ""}`),
     }));
-  } catch {
-    return [];
+    return { items };
+  } catch (err) {
+    return { items: [], error: describeFailure(`news ${ticker}`, err) };
   }
 }
 
-export async function fetchFinnhubNews(apiKey: string, fetchImpl: typeof fetch = fetch): Promise<InsertNewsItem[]> {
+export async function fetchFinnhubNews(apiKey: string, fetchImpl: typeof fetch = fetch): Promise<{ items: InsertNewsItem[]; errors: string[] }> {
   const results = await Promise.all([
     ...NEWS_CATEGORIES.map(c => fetchCategoryNews(c, apiKey, fetchImpl)),
     ...NEWS_TICKERS.map(t => fetchTickerNews(t, apiKey, fetchImpl)),
   ]);
-  return results.flat();
+  return {
+    items: results.flatMap(r => r.items),
+    errors: results.flatMap(r => (r.error ? [r.error] : [])),
+  };
 }
 
 export async function registerRoutes(httpServer: Server, app: Express) {
@@ -186,7 +201,7 @@ export async function registerRoutes(httpServer: Server, app: Express) {
       return res.json({ fetched: 0, total: 0, items: [], message: "No API key configured. Add your Finnhub API key in Settings." });
     }
 
-    const articles = await fetchFinnhubNews(settings.finnhubApiKey);
+    const { items: articles, errors } = await fetchFinnhubNews(settings.finnhubApiKey);
     let newCount = 0;
     for (const a of articles) {
       const existing = await storage.getNewsItem(a.id);
@@ -199,7 +214,7 @@ export async function registerRoutes(httpServer: Server, app: Express) {
     await storage.clearOldNews(24);
 
     const items = await storage.getNewsItems(100);
-    res.json({ fetched: newCount, total: articles.length, items });
+    res.json({ fetched: newCount, total: articles.length, items, errors });
   });
 
   app.get("/api/feed", async (req, res) => {
@@ -207,8 +222,9 @@ export async function registerRoutes(httpServer: Server, app: Express) {
     const limit = parseInt(req.query.limit as string) || 100;
 
     let news: InsertNewsItem[] = [];
+    let errors: string[] = [];
     if (settings.finnhubApiKey) {
-      news = await fetchFinnhubNews(settings.finnhubApiKey);
+      ({ items: news, errors } = await fetchFinnhubNews(settings.finnhubApiKey));
       news.sort((a, b) => b.publishedAt - a.publishedAt);
       news = news.slice(0, limit);
     }
@@ -220,6 +236,7 @@ export async function registerRoutes(httpServer: Server, app: Express) {
       generatedAt: new Date().toISOString(),
       count: news.length,
       hasApiKey: !!settings.finnhubApiKey,
+      errors,
       news,
       calendar,
     });
