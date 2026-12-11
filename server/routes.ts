@@ -245,6 +245,29 @@ export async function registerRoutes(httpServer: Server, app: Express) {
     res.json({ fetched: newCount, total: articles.length, items });
   });
 
+  app.get("/api/feed", async (req, res) => {
+    const settings = await storage.getSettings();
+    const limit = parseInt(req.query.limit as string) || 100;
+
+    let news: InsertNewsItem[] = [];
+    if (settings.finnhubApiKey) {
+      news = await fetchFinnhubNews(settings.finnhubApiKey);
+      news.sort((a, b) => b.publishedAt - a.publishedAt);
+      news = news.slice(0, limit);
+    }
+
+    const calendar = await storage.getCalendarEvents(Math.floor(Date.now() / 1000));
+
+    res.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+    res.json({
+      generatedAt: new Date().toISOString(),
+      count: news.length,
+      hasApiKey: !!settings.finnhubApiKey,
+      news,
+      calendar,
+    });
+  });
+
   app.get("/api/calendar", async (req, res) => {
     const fromTs = req.query.from ? parseInt(req.query.from as string) : undefined;
     const events = await storage.getCalendarEvents(fromTs);
