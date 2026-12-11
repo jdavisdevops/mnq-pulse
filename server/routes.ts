@@ -4,9 +4,6 @@ import { storage } from "./storage";
 import type { InsertNewsItem, InsertCalendarEvent } from "@shared/schema";
 import { randomUUID } from "crypto";
 
-// -------------------------
-// Impact classification
-// -------------------------
 const HIGH_IMPACT_KEYWORDS = [
   "fomc", "federal reserve", "fed rate", "interest rate", "rate decision",
   "cpi", "inflation", "pce", "core inflation",
@@ -46,9 +43,6 @@ function classifyCategory(text: string): string {
   return "general";
 }
 
-// -------------------------
-// Economic Calendar (investing.com widget parsing)
-// -------------------------
 const HIGH_IMPACT_EVENTS = [
   "FOMC", "Federal Reserve", "CPI", "Core CPI", "PCE", "Core PCE",
   "Nonfarm Payroll", "NFP", "Unemployment Rate", "GDP", "ISM",
@@ -56,7 +50,6 @@ const HIGH_IMPACT_EVENTS = [
 ];
 
 async function fetchEconomicCalendar(): Promise<InsertCalendarEvent[]> {
-  // Use Finnhub economic calendar endpoint (free)
   const settings = await storage.getSettings();
   const apiKey = settings.finnhubApiKey;
 
@@ -65,17 +58,14 @@ async function fetchEconomicCalendar(): Promise<InsertCalendarEvent[]> {
   const endDate = new Date(today.getTime() + 7 * 24 * 3600 * 1000);
   const to = endDate.toISOString().split("T")[0];
 
-  // Fallback seed data for when no API key is set
   const seedEvents: InsertCalendarEvent[] = [];
 
   if (!apiKey) {
-    // Return seeded upcoming events based on current time (simulated)
     const now = Math.floor(Date.now() / 1000);
     const todayBase = new Date();
     todayBase.setHours(0, 0, 0, 0);
     const todayTs = Math.floor(todayBase.getTime() / 1000);
 
-    // Simulate realistic economic calendar for today and tomorrow
     const events = [
       { name: "Initial Jobless Claims", hour: 7, min: 30, impact: "high", forecast: "215K", previous: "211K" },
       { name: "ISM Manufacturing PMI", hour: 9, min: 0, impact: "high", forecast: "49.5", previous: "49.0" },
@@ -84,8 +74,7 @@ async function fetchEconomicCalendar(): Promise<InsertCalendarEvent[]> {
       { name: "30-Year Bond Auction", hour: 12, min: 0, impact: "medium", forecast: "", previous: "4.52%" },
     ];
 
-    // CST offset: UTC-6 standard, UTC-5 daylight
-    const cstOffset = 6 * 3600; // simplify to CST
+    const cstOffset = 6 * 3600;
 
     events.forEach((ev, idx) => {
       const ts = todayTs + ev.hour * 3600 + ev.min * 60 + cstOffset;
@@ -136,14 +125,11 @@ async function fetchEconomicCalendar(): Promise<InsertCalendarEvent[]> {
   }
 }
 
-// -------------------------
-// News Fetching
-// -------------------------
 async function fetchFinnhubNews(apiKey: string): Promise<InsertNewsItem[]> {
   const categories = ["general", "forex", "crypto", "merger"];
   const allNews: InsertNewsItem[] = [];
 
-  for (const category of categories.slice(0, 2)) { // limit to general + forex for rate limits
+  for (const category of categories.slice(0, 2)) {
     try {
       const url = `https://finnhub.io/api/v1/news?category=${category}&token=${apiKey}`;
       const resp = await fetch(url);
@@ -169,17 +155,15 @@ async function fetchFinnhubNews(apiKey: string): Promise<InsertNewsItem[]> {
         });
       }
     } catch {
-      // ignore individual category errors
     }
   }
 
-  // Also fetch key stock news for MNQ-relevant tickers
   const tickers = ["QQQ", "NVDA", "MSFT", "AAPL", "AMZN", "GOOGL", "META"];
   const today = new Date();
   const from = today.toISOString().split("T")[0];
   const to = today.toISOString().split("T")[0];
 
-  for (const ticker of tickers.slice(0, 3)) { // conserve rate limit
+  for (const ticker of tickers.slice(0, 3)) {
     try {
       const url = `https://finnhub.io/api/v1/company-news?symbol=${ticker}&from=${from}&to=${to}&token=${apiKey}`;
       const resp = await fetch(url);
@@ -204,53 +188,41 @@ async function fetchFinnhubNews(apiKey: string): Promise<InsertNewsItem[]> {
         });
       }
     } catch {
-      // ignore
     }
-    await new Promise(r => setTimeout(r, 200)); // small delay between calls
+    await new Promise(r => setTimeout(r, 200));
   }
 
   return allNews;
 }
 
-// -------------------------
-// Register Routes
-// -------------------------
 export async function registerRoutes(httpServer: Server, app: Express) {
-  // Seed calendar on startup
   const calEvents = await fetchEconomicCalendar();
   for (const ev of calEvents) {
     await storage.upsertCalendarEvent(ev);
   }
 
-  // ---- GET /api/news ----
   app.get("/api/news", async (req, res) => {
     const limit = parseInt(req.query.limit as string) || 100;
     const items = await storage.getNewsItems(limit);
     res.json(items);
   });
 
-  // ---- GET /api/news/unread-count ----
   app.get("/api/news/unread-count", async (req, res) => {
     const items = await storage.getNewsItems(500);
     const count = items.filter(n => !n.isRead).length;
     res.json({ count });
   });
 
-  // ---- POST /api/news/:id/read ----
   app.post("/api/news/:id/read", async (req, res) => {
     await storage.markNewsRead(req.params.id);
     res.json({ ok: true });
   });
 
-  // ---- POST /api/news/read-all ----
   app.post("/api/news/read-all", async (req, res) => {
     await storage.markAllNewsRead();
     res.json({ ok: true });
   });
 
-  // ---- POST /api/news/fetch ----
-  // Manual or polling-triggered fetch. Returns items so the client can show the feed
-  // even when GET /api/news hits a different serverless instance (in-memory not shared).
   app.post("/api/news/fetch", async (req, res) => {
     const settings = await storage.getSettings();
     if (!settings.finnhubApiKey) {
@@ -267,21 +239,18 @@ export async function registerRoutes(httpServer: Server, app: Express) {
       }
     }
 
-    // Clean articles older than 24h
     await storage.clearOldNews(24);
 
     const items = await storage.getNewsItems(100);
     res.json({ fetched: newCount, total: articles.length, items });
   });
 
-  // ---- GET /api/calendar ----
   app.get("/api/calendar", async (req, res) => {
     const fromTs = req.query.from ? parseInt(req.query.from as string) : undefined;
     const events = await storage.getCalendarEvents(fromTs);
     res.json(events);
   });
 
-  // ---- POST /api/calendar/refresh ----
   app.post("/api/calendar/refresh", async (req, res) => {
     const events = await fetchEconomicCalendar();
     for (const ev of events) {
@@ -290,24 +259,20 @@ export async function registerRoutes(httpServer: Server, app: Express) {
     res.json({ count: events.length });
   });
 
-  // ---- GET /api/calendar/upcoming ----
   app.get("/api/calendar/upcoming", async (req, res) => {
     const within = parseInt(req.query.within as string) || 30;
     const events = await storage.getUpcomingCalendarEvents(within);
     res.json(events);
   });
 
-  // ---- GET /api/settings ----
   app.get("/api/settings", async (req, res) => {
     const settings = await storage.getSettings();
-    // Mask API key for display
     const masked = settings.finnhubApiKey
       ? settings.finnhubApiKey.slice(0, 4) + "****" + settings.finnhubApiKey.slice(-4)
       : "";
     res.json({ ...settings, finnhubApiKeyMasked: masked });
   });
 
-  // ---- POST /api/settings ----
   app.post("/api/settings", async (req, res) => {
     const { finnhubApiKey, alertSound, alertHighOnly, keywords, pollingIntervalSeconds } = req.body;
     const updated = await storage.updateSettings({
@@ -320,29 +285,22 @@ export async function registerRoutes(httpServer: Server, app: Express) {
     res.json({ ok: true, settings: updated });
   });
 
-  // ---- GET /api/market-status ----
   app.get("/api/market-status", async (req, res) => {
     const now = new Date();
-    // Convert to CT (CST = UTC-6, CDT = UTC-5)
     const utcHour = now.getUTCHours();
     const utcMin = now.getUTCMinutes();
-    const utcDay = now.getUTCDay(); // 0=Sun, 6=Sat
+    const utcDay = now.getUTCDay();
 
-    // Approximate CDT (UTC-5) — most of trading year is CDT
     const ctHour = (utcHour - 5 + 24) % 24;
     const ctMin = utcMin;
     const ctTotalMin = ctHour * 60 + ctMin;
 
     const isWeekend = utcDay === 0 || utcDay === 6;
 
-    // Regular Trading Hours: 8:30 CT - 15:00 CT
-    const rthOpen = 8 * 60 + 30;   // 8:30 CT
-    const rthClose = 15 * 60;       // 15:00 CT
-    // Pre-market starts 8:00 CT (30 min before)
+    const rthOpen = 8 * 60 + 30;
+    const rthClose = 15 * 60;
     const preMarketStart = 8 * 60;
 
-    // CME MNQ trades 5:00 PM CT Sunday - 4:00 PM CT Friday
-    // Globex break: 3:15 PM - 3:30 PM CT
     const isRTH = !isWeekend && ctTotalMin >= rthOpen && ctTotalMin < rthClose;
     const isPreMarket = !isWeekend && ctTotalMin >= preMarketStart && ctTotalMin < rthOpen;
     const isGlobexBreak = !isWeekend && ctTotalMin >= (15 * 60 + 15) && ctTotalMin < (15 * 60 + 30);

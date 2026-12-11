@@ -79,7 +79,6 @@ export default function SettingsPage() {
         <p className="text-xs text-muted-foreground mt-0.5">Configure your MNQ Pulse alert system</p>
       </div>
 
-      {/* API Key */}
       <Card className="border-border">
         <CardHeader className="py-4 px-5 pb-3">
           <CardTitle className="text-sm flex items-center gap-2">
@@ -133,7 +132,6 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Alert Behavior */}
       <Card className="border-border">
         <CardHeader className="py-4 px-5 pb-3">
           <CardTitle className="text-sm flex items-center gap-2">
@@ -167,7 +165,6 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Polling Interval */}
       <Card className="border-border">
         <CardHeader className="py-4 px-5 pb-3">
           <CardTitle className="text-sm flex items-center gap-2">
@@ -215,7 +212,6 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Keywords */}
       <Card className="border-border">
         <CardHeader className="py-4 px-5 pb-3">
           <CardTitle className="text-sm flex items-center gap-2">
@@ -260,7 +256,6 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Save button */}
       <Button
         className="w-full gap-2"
         onClick={() => saveMutation.mutate()}

@@ -23,8 +23,6 @@ app.use(
 
 app.use(express.urlencoded({ extended: false }));
 
-// On Vercel, rewrites send /api/* to /index so req.url is /index. We pass the real path
-// via __path query param so Express route matching works (e.g. POST /api/settings).
 app.use((req, _res, next) => {
   if (process.env.VERCEL && req.query?.__path && typeof req.query.__path === "string") {
     req.url = req.query.__path.split("?")[0];
@@ -69,13 +67,11 @@ app.use((req, res, next) => {
   next();
 });
 
-// Promise for Vercel entry (server.ts) to get the app after routes are registered
 let appPromiseResolve!: (value: typeof app) => void;
 export const appPromise = new Promise<typeof app>((resolve) => {
   appPromiseResolve = resolve;
 });
 
-/** Returns the Express app once routes are registered. Used by Vercel serverless entry. */
 export function getApp(): Promise<typeof app> {
   return appPromise;
 }
@@ -98,7 +94,6 @@ export function getApp(): Promise<typeof app> {
 
   appPromiseResolve(app);
 
-  // On Vercel: serve embedded SPA HTML (public/ is not in the function bundle)
   if (process.env.VERCEL) {
     const { embeddedIndexHtml } = await import("./embedded-index");
     app.get("*", (_req, res) => {
@@ -107,9 +102,6 @@ export function getApp(): Promise<typeof app> {
     return;
   }
 
-  // importantly only setup vite in development and after
-  // setting up all the other routes so the catch-all route
-  // doesn't interfere with the other routes
   if (process.env.NODE_ENV === "production") {
     serveStatic(app);
   } else {
@@ -117,8 +109,6 @@ export function getApp(): Promise<typeof app> {
     await setupVite(httpServer, app);
   }
 
-  // ALWAYS serve the app on the port specified in the environment variable PORT
-  // Other ports are firewalled. Default to 5000 if not specified.
   const port = parseInt(process.env.PORT || "5000", 10);
   httpServer.listen(
     {

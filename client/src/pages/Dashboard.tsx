@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import type { NewsItem, CalendarEvent } from "@shared/schema";
 
-// ---- Impact badge ----
 function ImpactBadge({ impact }: { impact: string }) {
   if (impact === "critical") return (
     <Badge className="text-xs px-1.5 py-0 h-4 bg-red-600 text-white border-0 animate-pulse">CRITICAL</Badge>
@@ -29,7 +28,6 @@ function ImpactBadge({ impact }: { impact: string }) {
   );
 }
 
-// ---- Category badge ----
 function CategoryBadge({ category }: { category: string }) {
   const colors: Record<string, string> = {
     fed: "bg-purple-600/20 text-purple-300 border-purple-600/30",
@@ -48,7 +46,6 @@ function CategoryBadge({ category }: { category: string }) {
   );
 }
 
-// ---- Time ago ----
 function timeAgo(unixTs: number): string {
   const diffSec = Math.floor(Date.now() / 1000 - unixTs);
   if (diffSec < 60) return `${diffSec}s ago`;
@@ -57,7 +54,6 @@ function timeAgo(unixTs: number): string {
   return `${Math.floor(diffSec / 86400)}d ago`;
 }
 
-// ---- Format CT time ----
 function formatCT(unixTs: number): string {
   const d = new Date(unixTs * 1000);
   return d.toLocaleTimeString("en-US", {
@@ -66,7 +62,6 @@ function formatCT(unixTs: number): string {
   });
 }
 
-// ---- News card ----
 function NewsCard({ item, onRead }: { item: NewsItem; onRead: (id: string) => void }) {
   const isNew = !item.isRead;
 
@@ -84,7 +79,6 @@ function NewsCard({ item, onRead }: { item: NewsItem; onRead: (id: string) => vo
       onClick={() => { onRead(item.id); window.open(item.url, "_blank"); }}
       data-testid={`news-card-${item.id}`}
     >
-      {/* Unread indicator */}
       {isNew && (
         <span className={`absolute left-0 top-2 bottom-2 w-0.5 rounded-full ${
           item.impact === "critical" ? "bg-red-500" :
@@ -95,24 +89,20 @@ function NewsCard({ item, onRead }: { item: NewsItem; onRead: (id: string) => vo
 
       <div className="flex items-start gap-2">
         <div className="flex-1 min-w-0 pl-2">
-          {/* Header row */}
           <div className="flex flex-wrap items-center gap-1.5 mb-1">
             <ImpactBadge impact={item.impact} />
             <CategoryBadge category={item.category} />
             <span className="text-xs text-muted-foreground font-mono ml-auto">{timeAgo(item.publishedAt)}</span>
           </div>
 
-          {/* Headline */}
           <p className={`text-sm leading-snug mb-1 font-medium ${isNew ? "text-foreground" : "text-muted-foreground"}`}>
             {item.headline}
           </p>
 
-          {/* Summary */}
           {item.summary && (
             <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">{item.summary}</p>
           )}
 
-          {/* Footer */}
           <div className="flex items-center gap-2 mt-1.5">
             <span className="text-xs text-muted-foreground/70 font-mono">{item.source}</span>
             <ExternalLink className="w-3 h-3 text-muted-foreground/40 ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -123,7 +113,6 @@ function NewsCard({ item, onRead }: { item: NewsItem; onRead: (id: string) => vo
   );
 }
 
-// ---- Calendar event row ----
 function CalendarRow({ event }: { event: CalendarEvent }) {
   const impactColors = {
     high: "text-orange-400",
@@ -157,7 +146,6 @@ function CalendarRow({ event }: { event: CalendarEvent }) {
   );
 }
 
-// ---- Main Dashboard ----
 export default function Dashboard() {
   const { toast } = useToast();
   const [filterImpact, setFilterImpact] = useState<string>("all");
@@ -231,7 +219,6 @@ export default function Dashboard() {
     },
   });
 
-  // Beep alert sound using Web Audio API
   const playAlertSound = useCallback(() => {
     if (!(settings as any)?.alertSound) return;
     try {
@@ -247,10 +234,9 @@ export default function Dashboard() {
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
       osc.start(ctx.currentTime);
       osc.stop(ctx.currentTime + 0.4);
-    } catch { /* no audio support */ }
+    } catch {}
   }, [settings]);
 
-  // Initial fetch on load when we have API key and feed is empty (e.g. GET /api/news hit another instance)
   const hasApiKeyForEffects = !!(settings as any)?.finnhubApiKey;
   useEffect(() => {
     if (!hasApiKeyForEffects || newsItems.length > 0 || newsLoading) return;
@@ -259,7 +245,6 @@ export default function Dashboard() {
     fetchNewsMutation.mutate();
   }, [hasApiKeyForEffects, newsItems.length, newsLoading]);
 
-  // Auto-polling whenever API key is set (not only during market hours)
   useEffect(() => {
     if (!(settings as any)?.finnhubApiKey) {
       if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
@@ -280,7 +265,6 @@ export default function Dashboard() {
     };
   }, [(settings as any)?.finnhubApiKey, (settings as any)?.pollingIntervalSeconds]);
 
-  // Filter news
   const filteredNews = newsItems
     .filter(n => filterImpact === "all" ? true : n.impact === filterImpact)
     .filter(n => filterCategory === "all" ? true : n.category === filterCategory);
@@ -289,7 +273,6 @@ export default function Dashboard() {
   const criticalCount = newsItems.filter(n => n.impact === "critical" && !n.isRead).length;
   const highCount = newsItems.filter(n => n.impact === "high" && !n.isRead).length;
 
-  // Today's calendar events (CT)
   const nowTs = Math.floor(Date.now() / 1000);
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
@@ -304,7 +287,6 @@ export default function Dashboard() {
   return (
     <div className="max-w-screen-2xl mx-auto px-4 py-4">
 
-      {/* === API Key warning === */}
       {!hasApiKey && (
         <div className="mb-4 p-3 rounded-lg border border-yellow-500/40 bg-yellow-500/10 flex items-center gap-3 text-sm">
           <AlertTriangle className="w-4 h-4 text-yellow-500 shrink-0" />
@@ -317,7 +299,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* === Auto-polling banner === */}
       {isPolling && (
         <div className="mb-4 p-2 rounded-lg border border-green-500/40 bg-green-500/10 flex items-center gap-2 text-xs text-green-400">
           <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
@@ -327,13 +308,10 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-4">
 
-        {/* === LEFT: News Feed === */}
         <div className="min-w-0">
-          {/* Feed header */}
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <h1 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">News Feed</h1>
 
-            {/* Stats */}
             {unreadCount > 0 && (
               <div className="flex items-center gap-2">
                 {criticalCount > 0 && (
@@ -352,7 +330,6 @@ export default function Dashboard() {
 
             <div className="flex-1" />
 
-            {/* Actions */}
             <div className="flex items-center gap-1.5">
               <Button
                 variant="outline"
@@ -379,9 +356,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Filters */}
           <div className="flex flex-wrap gap-1.5 mb-3">
-            {/* Impact filter */}
             <div className="flex gap-1">
               {["all", "critical", "high", "medium", "low"].map(f => (
                 <button
@@ -399,7 +374,6 @@ export default function Dashboard() {
               ))}
             </div>
             <div className="w-px bg-border mx-0.5" />
-            {/* Category filter */}
             <div className="flex gap-1">
               {["all", "fed", "macro", "earnings", "geopolitical", "general"].map(f => (
                 <button
@@ -418,7 +392,6 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* News list */}
           <div className="space-y-1.5">
             {newsLoading && (
               Array.from({ length: 5 }).map((_, i) => (
@@ -448,16 +421,13 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* === RIGHT: Sidebar === */}
         <div className="space-y-4">
 
-          {/* Market session card */}
           <Card className="border-border">
             <CardHeader className="py-3 px-4 pb-2">
               <CardTitle className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Session Status</CardTitle>
             </CardHeader>
             <CardContent className="px-4 pb-4 space-y-3">
-              {/* Big status indicator */}
               <div className={`rounded-lg p-3 text-center ${
                 marketStatus?.isRTH
                   ? "bg-green-500/10 border border-green-500/30"
@@ -499,7 +469,6 @@ export default function Dashboard() {
             </CardContent>
           </Card>
 
-          {/* Economic Calendar */}
           <Card className="border-border">
             <CardHeader className="py-3 px-4 pb-2 flex flex-row items-center justify-between">
               <CardTitle className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
@@ -523,7 +492,6 @@ export default function Dashboard() {
                 <CalendarRow key={event.id} event={event} />
               ))}
 
-              {/* Upcoming beyond today */}
               {upcomingEvents.filter(e => e.scheduledAt >= tomorrowTs).length > 0 && (
                 <>
                   <p className="text-xs text-muted-foreground uppercase tracking-widest font-mono mt-3 mb-1 border-t border-border pt-2">
@@ -537,7 +505,6 @@ export default function Dashboard() {
             </CardContent>
           </Card>
 
-          {/* Stats card */}
           <Card className="border-border">
             <CardHeader className="py-3 px-4 pb-2">
               <CardTitle className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Session Stats</CardTitle>

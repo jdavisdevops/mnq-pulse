@@ -6,7 +6,6 @@ import {
 import { randomUUID } from "crypto";
 
 export interface IStorage {
-  // News
   getNewsItems(limit?: number): Promise<NewsItem[]>;
   getNewsItem(id: string): Promise<NewsItem | undefined>;
   upsertNewsItem(item: InsertNewsItem): Promise<NewsItem>;
@@ -16,13 +15,11 @@ export interface IStorage {
   getUnalertedNews(): Promise<NewsItem[]>;
   markNewsAlerted(id: string): Promise<void>;
 
-  // Calendar
   getCalendarEvents(fromTs?: number): Promise<CalendarEvent[]>;
   upsertCalendarEvent(event: InsertCalendarEvent): Promise<CalendarEvent>;
   markCalendarAnnounced(id: string): Promise<void>;
   getUpcomingCalendarEvents(withinMinutes: number): Promise<CalendarEvent[]>;
 
-  // Settings
   getSettings(): Promise<AlertSettings>;
   updateSettings(settings: Partial<InsertAlertSettings>): Promise<AlertSettings>;
 }
@@ -39,7 +36,6 @@ export class MemStorage implements IStorage {
     pollingIntervalSeconds: 15,
   };
 
-  // --- News ---
   async getNewsItems(limit = 200): Promise<NewsItem[]> {
     return Array.from(this.news.values())
       .sort((a, b) => b.publishedAt - a.publishedAt)
@@ -88,7 +84,6 @@ export class MemStorage implements IStorage {
     if (item) this.news.set(id, { ...item, isAlerted: true });
   }
 
-  // --- Calendar ---
   async getCalendarEvents(fromTs?: number): Promise<CalendarEvent[]> {
     const events = Array.from(this.calendar.values())
       .sort((a, b) => a.scheduledAt - b.scheduledAt);
@@ -119,7 +114,6 @@ export class MemStorage implements IStorage {
       .sort((a, b) => a.scheduledAt - b.scheduledAt);
   }
 
-  // --- Settings ---
   async getSettings(): Promise<AlertSettings> {
     const envKey = process.env.FINNHUB_API_KEY;
     const effectiveKey =
