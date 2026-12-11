@@ -50,60 +50,24 @@ const HIGH_IMPACT_EVENTS = [
   "Retail Sales", "PPI", "JOLTS", "Consumer Confidence",
 ];
 
-async function fetchEconomicCalendar(): Promise<InsertCalendarEvent[]> {
-  const settings = await storage.getSettings();
-  const apiKey = settings.finnhubApiKey;
+export async function fetchEconomicCalendar(apiKey: string, fetchImpl: typeof fetch = fetch): Promise<InsertCalendarEvent[]> {
+  if (!apiKey) return [];
 
   const today = new Date();
   const from = today.toISOString().split("T")[0];
   const endDate = new Date(today.getTime() + 7 * 24 * 3600 * 1000);
   const to = endDate.toISOString().split("T")[0];
 
-  const seedEvents: InsertCalendarEvent[] = [];
-
-  if (!apiKey) {
-    const now = Math.floor(Date.now() / 1000);
-    const todayBase = new Date();
-    todayBase.setHours(0, 0, 0, 0);
-    const todayTs = Math.floor(todayBase.getTime() / 1000);
-
-    const events = [
-      { name: "Initial Jobless Claims", hour: 7, min: 30, impact: "high", forecast: "215K", previous: "211K" },
-      { name: "ISM Manufacturing PMI", hour: 9, min: 0, impact: "high", forecast: "49.5", previous: "49.0" },
-      { name: "Crude Oil Inventories", hour: 9, min: 30, impact: "medium", forecast: "-1.2M", previous: "-2.1M" },
-      { name: "Fed Chair Powell Speaks", hour: 10, min: 0, impact: "high", forecast: "", previous: "" },
-      { name: "30-Year Bond Auction", hour: 12, min: 0, impact: "medium", forecast: "", previous: "4.52%" },
-    ];
-
-    const cstOffset = 6 * 3600;
-
-    events.forEach((ev, idx) => {
-      const ts = todayTs + ev.hour * 3600 + ev.min * 60 + cstOffset;
-      seedEvents.push({
-        id: `seed-${idx}`,
-        eventName: ev.name,
-        country: "US",
-        scheduledAt: ts,
-        impact: ev.impact as "low" | "medium" | "high",
-        forecast: ev.forecast || null,
-        previous: ev.previous || null,
-        actual: null,
-        unit: null,
-      });
-    });
-    return seedEvents;
-  }
-
   try {
     const url = `https://finnhub.io/api/v1/calendar/economic?from=${from}&to=${to}&token=${apiKey}`;
-    const resp = await fetch(url);
-    if (!resp.ok) return seedEvents;
+    const resp = await fetchImpl(url);
+    if (!resp.ok) return [];
     const data = await resp.json() as { economicCalendar?: Array<{
       event: string; country: string; time: string; impact: string;
       estimate?: string; prev?: string; actual?: string; unit?: string;
     }> };
     
-    if (!data.economicCalendar) return seedEvents;
+    if (!data.economicCalendar) return [];
 
     return data.economicCalendar
       .filter(e => e.country === "US" || e.country === "")
@@ -122,7 +86,7 @@ async function fetchEconomicCalendar(): Promise<InsertCalendarEvent[]> {
         };
       });
   } catch {
-    return seedEvents;
+    return [];
   }
 }
 
@@ -197,7 +161,7 @@ async function fetchFinnhubNews(apiKey: string): Promise<InsertNewsItem[]> {
 }
 
 export async function registerRoutes(httpServer: Server, app: Express) {
-  const calEvents = await fetchEconomicCalendar();
+  const calEvents = await fetchEconomicCalendar((await storage.getSettings()).finnhubApiKey);
   for (const ev of calEvents) {
     await storage.upsertCalendarEvent(ev);
   }
@@ -276,7 +240,7 @@ export async function registerRoutes(httpServer: Server, app: Express) {
   });
 
   app.post("/api/calendar/refresh", async (req, res) => {
-    const events = await fetchEconomicCalendar();
+    const events = await fetchEconomicCalendar((await storage.getSettings()).finnhubApiKey);
     for (const ev of events) {
       await storage.upsertCalendarEvent(ev);
     }

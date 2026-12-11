@@ -292,8 +292,8 @@ export default function Dashboard() {
           <AlertTriangle className="w-4 h-4 text-yellow-500 shrink-0" />
           <div>
             <span className="font-medium text-yellow-400">No Finnhub API key set.</span>
-            <span className="text-muted-foreground ml-2">The calendar is seeded with demo data. Add your free key in{" "}
-              <a href="/#/settings" className="underline text-primary">Settings</a> to enable live news polling.
+            <span className="text-muted-foreground ml-2">No news or calendar data. Add your free key in{" "}
+              <a href="/#/settings" className="underline text-primary">Settings</a> to enable live news and the economic calendar.
             </span>
           </div>
         </div>
@@ -484,7 +484,11 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {!calLoading && todayEvents.length === 0 && (
+              {!calLoading && !hasApiKey && (
+                <p className="text-xs text-muted-foreground py-4 text-center">No calendar data: no Finnhub API key set.</p>
+              )}
+
+              {!calLoading && hasApiKey && todayEvents.length === 0 && (
                 <p className="text-xs text-muted-foreground py-4 text-center">No events for today.</p>
               )}
 
