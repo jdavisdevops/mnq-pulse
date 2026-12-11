@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import type { Server } from "http";
 import { storage } from "./storage";
+import { marketStatus } from "./market-status";
 import type { InsertNewsItem, InsertCalendarEvent } from "@shared/schema";
 import { randomUUID } from "crypto";
 
@@ -309,43 +310,6 @@ export async function registerRoutes(httpServer: Server, app: Express) {
   });
 
   app.get("/api/market-status", async (req, res) => {
-    const now = new Date();
-    const utcHour = now.getUTCHours();
-    const utcMin = now.getUTCMinutes();
-    const utcDay = now.getUTCDay();
-
-    const ctHour = (utcHour - 5 + 24) % 24;
-    const ctMin = utcMin;
-    const ctTotalMin = ctHour * 60 + ctMin;
-
-    const isWeekend = utcDay === 0 || utcDay === 6;
-
-    const rthOpen = 8 * 60 + 30;
-    const rthClose = 15 * 60;
-    const preMarketStart = 8 * 60;
-
-    const isRTH = !isWeekend && ctTotalMin >= rthOpen && ctTotalMin < rthClose;
-    const isPreMarket = !isWeekend && ctTotalMin >= preMarketStart && ctTotalMin < rthOpen;
-    const isGlobexBreak = !isWeekend && ctTotalMin >= (15 * 60 + 15) && ctTotalMin < (15 * 60 + 30);
-
-    const alertZone = isRTH || isPreMarket;
-
-    res.json({
-      isRTH,
-      isPreMarket,
-      isGlobexBreak,
-      isWeekend,
-      alertZone,
-      ctTime: `${String(ctHour).padStart(2, "0")}:${String(ctMin).padStart(2, "0")} CT`,
-      message: isWeekend
-        ? "Weekend — Markets Closed"
-        : isGlobexBreak
-        ? "Globex Break (3:15-3:30 CT)"
-        : isRTH
-        ? "RTH Active — 8:30-15:00 CT"
-        : isPreMarket
-        ? "Pre-Market — 8:00-8:30 CT"
-        : "Extended Hours (Globex)",
-    });
+    res.json(marketStatus(new Date()));
   });
 }
