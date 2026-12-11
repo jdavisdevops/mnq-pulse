@@ -16,7 +16,7 @@ Source: Hyperion's audit, checked 3 Dec 2026 12:12 AM LA time
 (`/home/jdavis/.local/state/cursor/agent-stores/cursor_agent_stores/bc-08470300-6938-4187-a976-c33684d7bf49/files/internal/massive-data-findings.md`).
 `battop` rows were re-checked from `battop` on 3 Dec; `supertop` and `batcomputer` rows are from that audit, not re-measured here.
 
-**Plan (corrects the earlier "free Basic tier" line).** Active plan is **Massive Stocks Starter, $29/month**, bought 14 Oct 2026, auto-renewed 14 Nov 2026; the paid cycle ends **14 Dec 2026** and renews unless cancelled. Cancellation is not confirmed, and the account may sit under a different email / Stripe Link profile. The separate Massive Futures plan expired 15 Jul 2026. Credentials: one shared set in `~/hyperion/signals/.env` on `supertop` and `batcomputer` (not on `battop`).
+**Plan (corrects the earlier "free Basic tier" line).** Active plan is **Massive Stocks Starter, $29/month**, bought 14 Oct 2026, auto-renewed 14 Nov 2026; the paid cycle ends **14 Dec 2026** and will not renew. Joseph confirmed this himself on 11 Dec 2026 ("I've triple-checked. It's good."). Settled: do not check the account, and do not raise the renewal with Joseph again. The separate Massive Futures plan expired 15 Jul 2026. Credentials: one shared set in `~/hyperion/signals/.env` on `supertop` and `batcomputer` (not on `battop`).
 
 **What the plan reaches today.** REST and S3 flat files (`files.massive.com`, bucket `flatfiles`) for US stocks day and minute aggregates over a rolling 5 years (oldest day `2021-12-03`, one day drops off per trading day), plus short interest, splits, dividends, IPOs, ticker details and news. Not included: stock trades/quotes, options OPRA, futures, forex/crypto, indices. After the plan lapses, the free tier reaches only ~2 years back.
 
@@ -133,6 +133,6 @@ Shape `{ generatedAt, count, hasApiKey, news[], calendar[] }`, up to 100 items, 
 
 ## Open items
 
-1. Joseph decides the Massive pull (scope and box) and whether the $29/month plan is cancelled before 14 Dec 2026. Until then nothing is pulled.
+1. Joseph decides the Massive pull (scope and box). Until then nothing is pulled. The $29/month plan question is closed: it will not renew (Joseph, 11 Dec 2026).
 2. Decide where the 130 MB partial pull on `battop` should live, given the rule that Massive files stay off `battop`. Not moved.
 3. Kalshi owner confirms which `battop` copies beyond `ws_typed` stay.
