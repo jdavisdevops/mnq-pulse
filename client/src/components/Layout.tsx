@@ -44,10 +44,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground font-sans">
-      {/* Top nav */}
       <header className="sticky top-0 z-50 border-b border-border bg-card/95 backdrop-blur-sm">
         <div className="max-w-screen-2xl mx-auto px-4 h-12 flex items-center gap-4">
-          {/* Logo */}
           <Link href="/" className="flex items-center gap-2 mr-2">
             <svg aria-label="MNQ Pulse" viewBox="0 0 32 24" fill="none" width="32" height="24" className="shrink-0">
               <polyline points="0,20 6,20 9,4 13,16 17,10 21,14 25,6 29,14 32,14" stroke="hsl(214 84% 55%)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -55,7 +53,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <span className="font-bold text-sm tracking-wider uppercase text-foreground">MNQ Pulse</span>
           </Link>
 
-          {/* Market status pill */}
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-muted text-xs font-mono" data-testid="market-status">
             <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${statusColor}`} />
             <span className="text-muted-foreground">{marketStatus?.ctTime ?? "--:-- CT"}</span>
@@ -65,7 +62,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
           <div className="flex-1" />
 
-          {/* Unread badge */}
           {unreadCount > 0 && (
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="unread-count">
               <Bell className="w-3.5 h-3.5" />
@@ -73,7 +69,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
-          {/* Nav links */}
           <nav className="flex items-center gap-1">
             <Link href="/">
               <Button
@@ -99,7 +94,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </Link>
           </nav>
 
-          {/* Theme toggle */}
           <Button
             variant="ghost"
             size="icon"
@@ -113,12 +107,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* Main content */}
       <main className="flex-1">
         {children}
       </main>
 
-      {/* Footer */}
       <footer className="border-t border-border py-3 px-4 text-xs text-muted-foreground/60 flex items-center justify-between max-w-screen-2xl mx-auto w-full">
         <span>MNQ Pulse — for educational/informational use only. Not financial advice.</span>
         <a href="https://www.perplexity.ai/computer" target="_blank" rel="noopener noreferrer" className="hover:text-muted-foreground transition-colors">

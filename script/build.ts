@@ -3,8 +3,6 @@ import { build as viteBuild } from "vite";
 import { rm, readFile, mkdir, cp, writeFile } from "fs/promises";
 import path from "path";
 
-// server deps to bundle to reduce openat(2) syscalls
-// which helps cold start times
 const allowlist = [
   "@google/generative-ai",
   "axios",
@@ -87,7 +85,6 @@ module.exports = async function handler(req, res) {
       JSON.stringify({ runtime: "nodejs20.x", handler: "index.js", launcherType: "Nodejs" }),
       "utf-8"
     );
-    // Pass real path as __path so Express can route (e.g. POST /api/settings)
     await writeFile(
       path.join(out, "config.json"),
       JSON.stringify({

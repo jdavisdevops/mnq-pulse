@@ -1,6 +1,5 @@
 import { defineConfig } from "drizzle-kit";
 
-// Only require DATABASE_URL when actually running Drizzle Kit (e.g. db:push), not during app build/run
 const isDrizzleKit = process.argv.some(
   (arg) => typeof arg === "string" && (arg.includes("drizzle-kit") || arg.includes("drizzle-kit.js"))
 );

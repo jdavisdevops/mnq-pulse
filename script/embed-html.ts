@@ -1,8 +1,3 @@
-/**
- * Embeds dist/public/index.html into server/embedded-index.ts so the serverless
- * function can serve the SPA HTML without reading from the filesystem (public/
- * is not available in Vercel's function bundle).
- */
 import { readFile, writeFile } from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";

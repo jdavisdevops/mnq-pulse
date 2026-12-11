@@ -3,16 +3,15 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
 
-// --- News Articles ---
 export const newsItems = pgTable("news_items", {
   id: varchar("id").primaryKey(),
   headline: text("headline").notNull(),
   summary: text("summary"),
   source: text("source").notNull(),
   url: text("url").notNull(),
-  publishedAt: integer("published_at").notNull(), // unix timestamp
-  category: text("category").notNull().default("general"), // general | earnings | fed | macro | geopolitical
-  impact: text("impact").notNull().default("medium"), // low | medium | high | critical
+  publishedAt: integer("published_at").notNull(),
+  category: text("category").notNull().default("general"),
+  impact: text("impact").notNull().default("medium"),
   isRead: boolean("is_read").notNull().default(false),
   isAlerted: boolean("is_alerted").notNull().default(false),
 });
@@ -21,13 +20,12 @@ export const insertNewsItemSchema = createInsertSchema(newsItems).omit({ isRead:
 export type InsertNewsItem = z.infer<typeof insertNewsItemSchema>;
 export type NewsItem = typeof newsItems.$inferSelect;
 
-// --- Economic Calendar Events ---
 export const calendarEvents = pgTable("calendar_events", {
   id: varchar("id").primaryKey(),
   eventName: text("event_name").notNull(),
   country: text("country").notNull().default("US"),
-  scheduledAt: integer("scheduled_at").notNull(), // unix timestamp (CT)
-  impact: text("impact").notNull().default("medium"), // low | medium | high
+  scheduledAt: integer("scheduled_at").notNull(),
+  impact: text("impact").notNull().default("medium"),
   forecast: text("forecast"),
   previous: text("previous"),
   actual: text("actual"),
@@ -39,7 +37,6 @@ export const insertCalendarEventSchema = createInsertSchema(calendarEvents).omit
 export type InsertCalendarEvent = z.infer<typeof insertCalendarEventSchema>;
 export type CalendarEvent = typeof calendarEvents.$inferSelect;
 
-// --- Alert Settings ---
 export const alertSettings = pgTable("alert_settings", {
   id: varchar("id").primaryKey().default("default"),
   finnhubApiKey: text("finnhub_api_key").notNull().default(""),

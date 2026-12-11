@@ -1,0 +1,8 @@
+{
+ "client/src/components/ui/badge.tsx": 1,
+ "client/src/components/ui/button.tsx": 6,
+ "client/src/components/ui/chart.tsx": 2,
+ "client/src/components/ui/input.tsx": 1,
+ "client/src/components/ui/sidebar.tsx": 13,
+ "client/src/hooks/use-toast.ts": 2
+}
