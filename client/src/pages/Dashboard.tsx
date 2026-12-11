@@ -154,6 +154,7 @@ export default function Dashboard() {
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioRef = useRef<AudioContext | null>(null);
   const initialFetchDoneRef = useRef(false);
+  const [fetchErrors, setFetchErrors] = useState<string[]>([]);
 
   const { data: settings } = useQuery({
     queryKey: ["/api/settings"],
@@ -192,6 +193,7 @@ export default function Dashboard() {
     mutationFn: () => apiRequest("POST", "/api/news/fetch"),
     onSuccess: async (res: Response) => {
       const data = await res.json();
+      setFetchErrors(Array.isArray(data.errors) ? data.errors : []);
       if (Array.isArray(data.items)) {
         queryClient.setQueryData(["/api/news"], data.items);
       }
@@ -200,6 +202,9 @@ export default function Dashboard() {
         toast({ title: `${data.fetched} new articles`, description: "News feed updated." });
         playAlertSound();
       }
+    },
+    onError: (err: Error) => {
+      setFetchErrors([`news fetch: ${err.message}`]);
     },
   });
 
@@ -234,7 +239,9 @@ export default function Dashboard() {
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
       osc.start(ctx.currentTime);
       osc.stop(ctx.currentTime + 0.4);
-    } catch {}
+    } catch (err) {
+      console.warn("Alert sound failed", err);
+    }
   }, [settings]);
 
   const hasApiKeyForEffects = !!(settings as any)?.finnhubApiKey;
@@ -292,9 +299,21 @@ export default function Dashboard() {
           <AlertTriangle className="w-4 h-4 text-yellow-500 shrink-0" />
           <div>
             <span className="font-medium text-yellow-400">No Finnhub API key set.</span>
-            <span className="text-muted-foreground ml-2">The calendar is seeded with demo data. Add your free key in{" "}
-              <a href="/#/settings" className="underline text-primary">Settings</a> to enable live news polling.
+            <span className="text-muted-foreground ml-2">No news or calendar data. Add your free key in{" "}
+              <a href="/#/settings" className="underline text-primary">Settings</a> to enable live news and the economic calendar.
             </span>
+          </div>
+        </div>
+      )}
+
+      {fetchErrors.length > 0 && (
+        <div className="mb-4 p-3 rounded-lg border border-red-500/40 bg-red-500/10 flex items-start gap-3 text-sm" data-testid="news-fetch-errors">
+          <AlertTriangle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+          <div>
+            <span className="font-medium text-red-400">Some news sources failed to load.</span>
+            <ul className="text-xs text-muted-foreground font-mono mt-1">
+              {fetchErrors.map(e => <li key={e}>{e}</li>)}
+            </ul>
           </div>
         </div>
       )}
@@ -484,7 +503,11 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {!calLoading && todayEvents.length === 0 && (
+              {!calLoading && !hasApiKey && (
+                <p className="text-xs text-muted-foreground py-4 text-center">No calendar data: no Finnhub API key set.</p>
+              )}
+
+              {!calLoading && hasApiKey && todayEvents.length === 0 && (
                 <p className="text-xs text-muted-foreground py-4 text-center">No events for today.</p>
               )}
 
