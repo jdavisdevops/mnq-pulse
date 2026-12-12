@@ -2,7 +2,7 @@ import type { Express } from "express";
 import type { Server } from "http";
 import { storage } from "./storage";
 import { marketStatus } from "./market-status";
-import type { InsertNewsItem, InsertCalendarEvent } from "@shared/schema";
+import type { InsertNewsItem, InsertCalendarEvent, AlertSettings } from "@shared/schema";
 import { randomUUID } from "crypto";
 
 const HIGH_IMPACT_KEYWORDS = [
@@ -167,6 +167,11 @@ export async function fetchFinnhubNews(apiKey: string, fetchImpl: typeof fetch =
   };
 }
 
+export function publicSettings(settings: AlertSettings) {
+  const { finnhubApiKey, ...rest } = settings;
+  return { ...rest, hasApiKey: !!finnhubApiKey };
+}
+
 export async function registerRoutes(httpServer: Server, app: Express) {
   const calEvents = await fetchEconomicCalendar((await storage.getSettings()).finnhubApiKey);
   for (const ev of calEvents) {
@@ -263,11 +268,7 @@ export async function registerRoutes(httpServer: Server, app: Express) {
   });
 
   app.get("/api/settings", async (req, res) => {
-    const settings = await storage.getSettings();
-    const masked = settings.finnhubApiKey
-      ? settings.finnhubApiKey.slice(0, 4) + "****" + settings.finnhubApiKey.slice(-4)
-      : "";
-    res.json({ ...settings, finnhubApiKeyMasked: masked });
+    res.json(publicSettings(await storage.getSettings()));
   });
 
   app.post("/api/settings", async (req, res) => {
@@ -279,7 +280,7 @@ export async function registerRoutes(httpServer: Server, app: Express) {
       ...(keywords !== undefined && { keywords }),
       ...(pollingIntervalSeconds !== undefined && { pollingIntervalSeconds }),
     });
-    res.json({ ok: true, settings: updated });
+    res.json({ ok: true, settings: publicSettings(updated) });
   });
 
   app.get("/api/market-status", async (req, res) => {

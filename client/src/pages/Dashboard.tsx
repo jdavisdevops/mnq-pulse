@@ -244,7 +244,7 @@ export default function Dashboard() {
     }
   }, [settings]);
 
-  const hasApiKeyForEffects = !!(settings as any)?.finnhubApiKey;
+  const hasApiKeyForEffects = !!(settings as any)?.hasApiKey;
   useEffect(() => {
     if (!hasApiKeyForEffects || newsItems.length > 0 || newsLoading) return;
     if (initialFetchDoneRef.current) return;
@@ -253,7 +253,7 @@ export default function Dashboard() {
   }, [hasApiKeyForEffects, newsItems.length, newsLoading]);
 
   useEffect(() => {
-    if (!(settings as any)?.finnhubApiKey) {
+    if (!(settings as any)?.hasApiKey) {
       if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
       setIsPolling(false);
       return;
@@ -270,7 +270,7 @@ export default function Dashboard() {
     return () => {
       if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
     };
-  }, [(settings as any)?.finnhubApiKey, (settings as any)?.pollingIntervalSeconds]);
+  }, [(settings as any)?.hasApiKey, (settings as any)?.pollingIntervalSeconds]);
 
   const filteredNews = newsItems
     .filter(n => filterImpact === "all" ? true : n.impact === filterImpact)
@@ -289,7 +289,7 @@ export default function Dashboard() {
   const todayEvents = calendarEvents.filter(e => e.scheduledAt >= todayTs && e.scheduledAt < tomorrowTs);
   const upcomingEvents = calendarEvents.filter(e => e.scheduledAt > nowTs).slice(0, 5);
 
-  const hasApiKey = !!(settings as any)?.finnhubApiKey;
+  const hasApiKey = !!(settings as any)?.hasApiKey;
 
   return (
     <div className="max-w-screen-2xl mx-auto px-4 py-4">
