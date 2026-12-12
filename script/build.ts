@@ -82,7 +82,7 @@ module.exports = async function handler(req, res) {
     await writeFile(path.join(funcDir, "index.js"), launcherJs, "utf-8");
     await writeFile(
       path.join(funcDir, ".vc-config.json"),
-      JSON.stringify({ runtime: "nodejs20.x", handler: "index.js", launcherType: "Nodejs" }),
+      JSON.stringify({ runtime: "nodejs22.x", handler: "index.js", launcherType: "Nodejs" }),
       "utf-8"
     );
     await writeFile(
