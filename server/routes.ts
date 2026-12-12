@@ -1,9 +1,9 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import type { Server } from "http";
 import { storage } from "./storage";
 import { marketStatus } from "./market-status";
 import type { InsertNewsItem, InsertCalendarEvent, AlertSettings } from "@shared/schema";
-import { randomUUID } from "crypto";
+import { timingSafeEqual, createHash } from "crypto";
 
 const HIGH_IMPACT_KEYWORDS = [
   "fomc", "federal reserve", "fed rate", "interest rate", "rate decision",
@@ -172,69 +172,38 @@ export function publicSettings(settings: AlertSettings) {
   return { ...rest, hasApiKey: !!finnhubApiKey };
 }
 
-export async function registerRoutes(httpServer: Server, app: Express) {
-  const calEvents = await fetchEconomicCalendar((await storage.getSettings()).finnhubApiKey);
-  for (const ev of calEvents) {
-    await storage.upsertCalendarEvent(ev);
+export const SETTINGS_TOKEN_HEADER = "x-settings-token";
+
+function digest(value: string): Buffer {
+  return createHash("sha256").update(value).digest();
+}
+
+export function requireSettingsToken(req: Request, res: Response, next: NextFunction) {
+  const expected = process.env.SETTINGS_WRITE_TOKEN;
+  const supplied = req.get(SETTINGS_TOKEN_HEADER);
+  if (!expected || !supplied || !timingSafeEqual(digest(expected), digest(supplied))) {
+    return res.status(401).json({ ok: false, error: "Settings writes require a valid token." });
   }
+  next();
+}
 
-  app.get("/api/news", async (req, res) => {
-    const limit = parseInt(req.query.limit as string) || 100;
-    const items = await storage.getNewsItems(limit);
-    res.json(items);
-  });
-
-  app.get("/api/news/unread-count", async (req, res) => {
-    const items = await storage.getNewsItems(500);
-    const count = items.filter(n => !n.isRead).length;
-    res.json({ count });
-  });
-
-  app.post("/api/news/:id/read", async (req, res) => {
-    await storage.markNewsRead(req.params.id);
-    res.json({ ok: true });
-  });
-
-  app.post("/api/news/read-all", async (req, res) => {
-    await storage.markAllNewsRead();
-    res.json({ ok: true });
-  });
-
-  app.post("/api/news/fetch", async (req, res) => {
-    const settings = await storage.getSettings();
-    if (!settings.finnhubApiKey) {
-      return res.json({ fetched: 0, total: 0, items: [], message: "No API key configured. Add your Finnhub API key in Settings." });
-    }
-
-    const { items: articles, errors } = await fetchFinnhubNews(settings.finnhubApiKey);
-    let newCount = 0;
-    for (const a of articles) {
-      const existing = await storage.getNewsItem(a.id);
-      if (!existing) {
-        await storage.upsertNewsItem(a);
-        newCount++;
-      }
-    }
-
-    await storage.clearOldNews(24);
-
-    const items = await storage.getNewsItems(100);
-    res.json({ fetched: newCount, total: articles.length, items, errors });
-  });
-
+export async function registerRoutes(httpServer: Server, app: Express) {
   app.get("/api/feed", async (req, res) => {
     const settings = await storage.getSettings();
     const limit = parseInt(req.query.limit as string) || 100;
 
     let news: InsertNewsItem[] = [];
     let errors: string[] = [];
+    let calendar: InsertCalendarEvent[] = [];
     if (settings.finnhubApiKey) {
-      ({ items: news, errors } = await fetchFinnhubNews(settings.finnhubApiKey));
-      news.sort((a, b) => b.publishedAt - a.publishedAt);
-      news = news.slice(0, limit);
+      const [newsResult, events] = await Promise.all([
+        fetchFinnhubNews(settings.finnhubApiKey),
+        fetchEconomicCalendar(settings.finnhubApiKey),
+      ]);
+      news = newsResult.items.sort((a, b) => b.publishedAt - a.publishedAt).slice(0, limit);
+      errors = newsResult.errors;
+      calendar = events.sort((a, b) => a.scheduledAt - b.scheduledAt);
     }
-
-    const calendar = await storage.getCalendarEvents(Math.floor(Date.now() / 1000));
 
     res.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
     res.json({
@@ -247,31 +216,11 @@ export async function registerRoutes(httpServer: Server, app: Express) {
     });
   });
 
-  app.get("/api/calendar", async (req, res) => {
-    const fromTs = req.query.from ? parseInt(req.query.from as string) : undefined;
-    const events = await storage.getCalendarEvents(fromTs);
-    res.json(events);
-  });
-
-  app.post("/api/calendar/refresh", async (req, res) => {
-    const events = await fetchEconomicCalendar((await storage.getSettings()).finnhubApiKey);
-    for (const ev of events) {
-      await storage.upsertCalendarEvent(ev);
-    }
-    res.json({ count: events.length });
-  });
-
-  app.get("/api/calendar/upcoming", async (req, res) => {
-    const within = parseInt(req.query.within as string) || 30;
-    const events = await storage.getUpcomingCalendarEvents(within);
-    res.json(events);
-  });
-
   app.get("/api/settings", async (req, res) => {
     res.json(publicSettings(await storage.getSettings()));
   });
 
-  app.post("/api/settings", async (req, res) => {
+  app.post("/api/settings", requireSettingsToken, async (req, res) => {
     const { finnhubApiKey, alertSound, alertHighOnly, keywords, pollingIntervalSeconds } = req.body;
     const updated = await storage.updateSettings({
       ...(finnhubApiKey !== undefined && { finnhubApiKey }),

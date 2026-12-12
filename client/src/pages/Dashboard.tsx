@@ -1,6 +1,6 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useFeed, useReadIds, takeUnalerted, type FeedNews, type FeedCalendarEvent } from "@/lib/feed";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,7 +11,6 @@ import {
   Clock, AlertTriangle, Zap, TrendingUp, Bell,
   Calendar, ChevronRight
 } from "lucide-react";
-import type { NewsItem, CalendarEvent } from "@shared/schema";
 
 function ImpactBadge({ impact }: { impact: string }) {
   if (impact === "critical") return (
@@ -62,8 +61,8 @@ function formatCT(unixTs: number): string {
   });
 }
 
-function NewsCard({ item, onRead }: { item: NewsItem; onRead: (id: string) => void }) {
-  const isNew = !item.isRead;
+function NewsCard({ item, isRead, onRead }: { item: FeedNews; isRead: boolean; onRead: (id: string) => void }) {
+  const isNew = !isRead;
 
   return (
     <div
@@ -90,8 +89,8 @@ function NewsCard({ item, onRead }: { item: NewsItem; onRead: (id: string) => vo
       <div className="flex items-start gap-2">
         <div className="flex-1 min-w-0 pl-2">
           <div className="flex flex-wrap items-center gap-1.5 mb-1">
-            <ImpactBadge impact={item.impact} />
-            <CategoryBadge category={item.category} />
+            <ImpactBadge impact={item.impact ?? "medium"} />
+            <CategoryBadge category={item.category ?? "general"} />
             <span className="text-xs text-muted-foreground font-mono ml-auto">{timeAgo(item.publishedAt)}</span>
           </div>
 
@@ -113,7 +112,7 @@ function NewsCard({ item, onRead }: { item: NewsItem; onRead: (id: string) => vo
   );
 }
 
-function CalendarRow({ event }: { event: CalendarEvent }) {
+function CalendarRow({ event }: { event: FeedCalendarEvent }) {
   const impactColors = {
     high: "text-orange-400",
     medium: "text-yellow-400",
@@ -150,11 +149,7 @@ export default function Dashboard() {
   const { toast } = useToast();
   const [filterImpact, setFilterImpact] = useState<string>("all");
   const [filterCategory, setFilterCategory] = useState<string>("all");
-  const [isPolling, setIsPolling] = useState(false);
-  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const audioRef = useRef<AudioContext | null>(null);
-  const initialFetchDoneRef = useRef(false);
-  const [fetchErrors, setFetchErrors] = useState<string[]>([]);
+    const audioRef = useRef<AudioContext | null>(null);
 
   const { data: settings } = useQuery({
     queryKey: ["/api/settings"],
@@ -169,60 +164,17 @@ export default function Dashboard() {
     refetchInterval: 15000,
   });
 
-  const { data: newsItems = [], isLoading: newsLoading } = useQuery<NewsItem[]>({
-    queryKey: ["/api/news"],
-    refetchInterval: 10000,
-    queryFn: async () => {
-      const res = await fetch("/api/news?limit=100");
-      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
-      const data = await res.json();
-      if (Array.isArray(data) && data.length === 0) {
-        const prev = queryClient.getQueryData<NewsItem[]>(["/api/news"]);
-        if (Array.isArray(prev) && prev.length > 0) return prev;
-      }
-      return data;
-    },
-  });
-
-  const { data: calendarEvents = [], isLoading: calLoading } = useQuery<CalendarEvent[]>({
-    queryKey: ["/api/calendar"],
-    refetchInterval: 60000,
-  });
-
-  const fetchNewsMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/news/fetch"),
-    onSuccess: async (res: Response) => {
-      const data = await res.json();
-      setFetchErrors(Array.isArray(data.errors) ? data.errors : []);
-      if (Array.isArray(data.items)) {
-        queryClient.setQueryData(["/api/news"], data.items);
-      }
-      queryClient.invalidateQueries({ queryKey: ["/api/news/unread-count"] });
-      if (data.fetched > 0) {
-        toast({ title: `${data.fetched} new articles`, description: "News feed updated." });
-        playAlertSound();
-      }
-    },
-    onError: (err: Error) => {
-      setFetchErrors([`news fetch: ${err.message}`]);
-    },
-  });
-
-  const markReadMutation = useMutation({
-    mutationFn: (id: string) => apiRequest("POST", `/api/news/${id}/read`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/news"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/news/unread-count"] });
-    },
-  });
-
-  const markAllReadMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/news/read-all"),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/news"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/news/unread-count"] });
-    },
-  });
+  const { data: feed, isLoading: newsLoading, isFetching, refetch, error: feedError } = useFeed(
+    (settings as any)?.pollingIntervalSeconds,
+  );
+  const newsItems = feed?.news ?? [];
+  const calendarEvents = feed?.calendar ?? [];
+  const calLoading = newsLoading;
+  const fetchErrors = [
+    ...(feed?.errors ?? []),
+    ...(feedError ? [`news fetch: ${(feedError as Error).message}`] : []),
+  ];
+  const { readIds, markRead, markAllRead } = useReadIds();
 
   const playAlertSound = useCallback(() => {
     if (!(settings as any)?.alertSound) return;
@@ -244,41 +196,25 @@ export default function Dashboard() {
     }
   }, [settings]);
 
-  const hasApiKeyForEffects = !!(settings as any)?.hasApiKey;
+  const alertHighOnly = !!(settings as any)?.alertHighOnly;
   useEffect(() => {
-    if (!hasApiKeyForEffects || newsItems.length > 0 || newsLoading) return;
-    if (initialFetchDoneRef.current) return;
-    initialFetchDoneRef.current = true;
-    fetchNewsMutation.mutate();
-  }, [hasApiKeyForEffects, newsItems.length, newsLoading]);
-
-  useEffect(() => {
-    if (!(settings as any)?.hasApiKey) {
-      if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
-      setIsPolling(false);
-      return;
+    if (!feed) return;
+    const fresh = takeUnalerted(feed.news);
+    const worth = alertHighOnly ? fresh.filter(n => n.impact === "high" || n.impact === "critical") : fresh;
+    if (worth.length > 0) {
+      toast({ title: `${worth.length} new articles`, description: "News feed updated." });
+      playAlertSound();
     }
-
-    const interval = ((settings as any)?.pollingIntervalSeconds ?? 15) * 1000;
-    setIsPolling(true);
-    fetchNewsMutation.mutate();
-
-    pollingRef.current = setInterval(() => {
-      fetchNewsMutation.mutate();
-    }, interval);
-
-    return () => {
-      if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
-    };
-  }, [(settings as any)?.hasApiKey, (settings as any)?.pollingIntervalSeconds]);
+  }, [feed]);
 
   const filteredNews = newsItems
     .filter(n => filterImpact === "all" ? true : n.impact === filterImpact)
     .filter(n => filterCategory === "all" ? true : n.category === filterCategory);
 
-  const unreadCount = newsItems.filter(n => !n.isRead).length;
-  const criticalCount = newsItems.filter(n => n.impact === "critical" && !n.isRead).length;
-  const highCount = newsItems.filter(n => n.impact === "high" && !n.isRead).length;
+  const isUnread = (n: FeedNews) => !readIds.has(n.id);
+  const unreadCount = newsItems.filter(isUnread).length;
+  const criticalCount = newsItems.filter(n => n.impact === "critical" && isUnread(n)).length;
+  const highCount = newsItems.filter(n => n.impact === "high" && isUnread(n)).length;
 
   const nowTs = Math.floor(Date.now() / 1000);
   const todayStart = new Date();
@@ -290,6 +226,7 @@ export default function Dashboard() {
   const upcomingEvents = calendarEvents.filter(e => e.scheduledAt > nowTs).slice(0, 5);
 
   const hasApiKey = !!(settings as any)?.hasApiKey;
+  const isPolling = hasApiKey;
 
   return (
     <div className="max-w-screen-2xl mx-auto px-4 py-4">
@@ -354,7 +291,7 @@ export default function Dashboard() {
                 variant="outline"
                 size="sm"
                 className="h-7 text-xs gap-1.5"
-                onClick={() => markAllReadMutation.mutate()}
+                onClick={() => markAllRead(newsItems.map(n => n.id))}
                 disabled={unreadCount === 0}
                 data-testid="button-mark-all-read"
               >
@@ -365,11 +302,11 @@ export default function Dashboard() {
                 variant="outline"
                 size="sm"
                 className="h-7 text-xs gap-1.5"
-                onClick={() => fetchNewsMutation.mutate()}
-                disabled={fetchNewsMutation.isPending || !hasApiKey}
+                onClick={() => refetch()}
+                disabled={isFetching || !hasApiKey}
                 data-testid="button-refresh"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${fetchNewsMutation.isPending ? "animate-spin" : ""}`} />
+                <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} />
                 Refresh
               </Button>
             </div>
@@ -434,7 +371,8 @@ export default function Dashboard() {
               <NewsCard
                 key={item.id}
                 item={item}
-                onRead={(id) => markReadMutation.mutate(id)}
+                isRead={readIds.has(item.id)}
+                onRead={markRead}
               />
             ))}
           </div>
