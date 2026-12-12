@@ -96,7 +96,7 @@ export function getApp(): Promise<typeof app> {
 
   if (process.env.VERCEL) {
     const { embeddedIndexHtml } = await import("./embedded-index");
-    app.get("*", (_req, res) => {
+    app.get("/{*path}", (_req, res) => {
       res.type("text/html").set("Content-Disposition", "inline").send(embeddedIndexHtml);
     });
     return;
