@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
 import { Sun, Moon, Activity, Settings, Bell } from "lucide-react";
+import { useFeed, useReadIds } from "@/lib/feed";
 import PerplexityAttribution from "@/components/PerplexityAttribution";
 
 interface MarketStatus {
@@ -16,10 +17,6 @@ interface MarketStatus {
   message: string;
 }
 
-interface UnreadCount {
-  count: number;
-}
-
 export default function Layout({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme } = useTheme();
   const [location] = useHashLocation();
@@ -29,12 +26,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     refetchInterval: 15000,
   });
 
-  const { data: unreadData } = useQuery<UnreadCount>({
-    queryKey: ["/api/news/unread-count"],
-    refetchInterval: 5000,
+  const { data: settings } = useQuery<{ pollingIntervalSeconds?: number }>({
+    queryKey: ["/api/settings"],
   });
-
-  const unreadCount = unreadData?.count ?? 0;
+  const { data: feed } = useFeed(settings?.pollingIntervalSeconds);
+  const { readIds } = useReadIds();
+  const unreadCount = (feed?.news ?? []).filter(n => !readIds.has(n.id)).length;
 
   const statusColor = marketStatus?.isRTH
     ? "bg-green-500"

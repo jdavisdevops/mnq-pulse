@@ -4,8 +4,8 @@
 
 ## Learned Workspace Facts
 
-- This app uses in-memory storage only; DATABASE_URL is not required at runtime (only for Drizzle Kit if used).
-- In-memory storage is per serverless instance. `GET /api/news` returns `[]` on a cold/other instance because state never persists. Do NOT read `GET /api/news` for data.
+- The server is stateless apart from in-memory settings; DATABASE_URL is not required at runtime. News and calendar are fetched live by `GET /api/feed`; read and alert state live in the browser (localStorage).
+- `POST /api/settings` requires header `x-settings-token` equal to the `SETTINGS_WRITE_TOKEN` env var; if the var is unset every write is refused (401).
 
 ## For other agents: pulling the feed
 

@@ -8,7 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Save, Key, Bell, Clock, Tag, ExternalLink, Info } from "lucide-react";
+import { Save, Key, Lock, Bell, Clock, Tag, ExternalLink, Info } from "lucide-react";
+
+const WRITE_TOKEN_STORAGE = "mnq-pulse:settings-write-token";
 
 export default function SettingsPage() {
   const { toast } = useToast();
@@ -30,6 +32,7 @@ export default function SettingsPage() {
   const [keywordInput, setKeywordInput] = useState("");
   const [pollingInterval, setPollingInterval] = useState(15);
   const [apiKeyChanged, setApiKeyChanged] = useState(false);
+  const [writeToken, setWriteToken] = useState(() => localStorage.getItem(WRITE_TOKEN_STORAGE) ?? "");
 
   useEffect(() => {
     if (settings) {
@@ -41,13 +44,16 @@ export default function SettingsPage() {
   }, [settings]);
 
   const saveMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/settings", {
-      ...(apiKeyChanged && apiKey ? { finnhubApiKey: apiKey } : {}),
-      alertSound,
-      alertHighOnly,
-      keywords,
-      pollingIntervalSeconds: pollingInterval,
-    }),
+    mutationFn: () => {
+      localStorage.setItem(WRITE_TOKEN_STORAGE, writeToken);
+      return apiRequest("POST", "/api/settings", {
+        ...(apiKeyChanged && apiKey ? { finnhubApiKey: apiKey } : {}),
+        alertSound,
+        alertHighOnly,
+        keywords,
+        pollingIntervalSeconds: pollingInterval,
+      }, { "x-settings-token": writeToken });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/settings"] });
       setApiKeyChanged(false);
@@ -77,6 +83,29 @@ export default function SettingsPage() {
         <h1 className="text-lg font-bold tracking-tight">Settings</h1>
         <p className="text-xs text-muted-foreground mt-0.5">Configure your MNQ Pulse alert system</p>
       </div>
+
+      <Card className="border-border">
+        <CardHeader className="py-4 px-5 pb-3">
+          <CardTitle className="text-sm flex items-center gap-2">
+            <Lock className="w-4 h-4 text-primary" />
+            Settings write token
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Saving settings requires the token set as SETTINGS_WRITE_TOKEN on the server. It is kept in this browser only.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="px-5 pb-5">
+          <Input
+            id="write-token"
+            type="password"
+            placeholder="Settings write token"
+            value={writeToken}
+            onChange={e => setWriteToken(e.target.value)}
+            className="font-mono text-xs h-8"
+            data-testid="input-write-token"
+          />
+        </CardContent>
+      </Card>
 
       <Card className="border-border">
         <CardHeader className="py-4 px-5 pb-3">
