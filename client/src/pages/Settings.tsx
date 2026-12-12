@@ -14,8 +14,7 @@ export default function SettingsPage() {
   const { toast } = useToast();
 
   const { data: settings, isLoading } = useQuery<{
-    finnhubApiKey: string;
-    finnhubApiKeyMasked: string;
+    hasApiKey: boolean;
     alertSound: boolean;
     alertHighOnly: boolean;
     keywords: string[];
@@ -98,15 +97,15 @@ export default function SettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="px-5 pb-5 space-y-3">
-          {settings?.finnhubApiKeyMasked && !apiKeyChanged && (
+          {settings?.hasApiKey && !apiKeyChanged && (
             <div className="flex items-center gap-2 p-2 rounded-md bg-green-500/10 border border-green-500/30 text-xs text-green-400">
               <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-              API key configured: <span className="font-mono">{settings.finnhubApiKeyMasked}</span>
+              API key configured
             </div>
           )}
           <div className="space-y-1.5">
             <Label htmlFor="api-key" className="text-xs text-muted-foreground">
-              {settings?.finnhubApiKeyMasked ? "Replace API key" : "Enter API key"}
+              {settings?.hasApiKey ? "Replace API key" : "Enter API key"}
             </Label>
             <Input
               id="api-key"
