@@ -1,0 +1,39 @@
+name: CI
+
+# DAV-1243. Gates: production build (npm run build) blocks.
+# Typecheck (npm run check = tsc) is reported but does NOT block yet: main has 6 existing
+# tsc errors (see the DAV-1243 card). Remove continue-on-error once they are fixed.
+# There is no test script and no lint script in package.json.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: build + typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install (locked)
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck (baseline failures, non-blocking)
+        run: npm run check
+        continue-on-error: true
