@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Render three session-structure SVGs from the pinned MNQ trades archive."""
 
 from __future__ import annotations
 
@@ -25,7 +24,6 @@ GOLD = "#f1c982"
 
 
 def complete_days(rows):
-    """Keep the same complete weekday clock blocks for prices and volume."""
     by_date = defaultdict(dict)
     timestamps = set()
     invalid = 0
@@ -164,7 +162,7 @@ def digest(file):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Render three session-structure SVGs from the pinned MNQ trades archive.")
     parser.add_argument("--input", type=Path, default=INPUT)
     parser.add_argument("--output-dir", type=Path, default=Path(__file__).resolve().parent / "round-3")
     args = parser.parse_args()

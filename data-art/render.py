@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Render three deterministic SVG studies from the archived MNQ trades file."""
 
 from __future__ import annotations
 
@@ -126,7 +125,7 @@ def texture(rows: list[tuple], out: Path, subtitle: str) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Render three deterministic SVG studies from the archived MNQ trades file.")
     parser.add_argument("--input", type=Path, default=INPUT)
     parser.add_argument("--output-dir", type=Path, default=Path(__file__).resolve().parent)
     args = parser.parse_args()
