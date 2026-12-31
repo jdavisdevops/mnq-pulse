@@ -10,9 +10,9 @@ These three historical views use the same 192 complete archive weekdays. The clo
 
 ## Source and filters
 
-The same Tradeguide archived MNQ trades Parquet used in [round 1](/DAV/issues/DAV-289#document-data-art) was read in place on BatTop. [Round 2](/DAV/issues/DAV-320#document-data-art) established that the smaller OHLCV archive is sparse. The [MNQ data audit](/DAV/issues/DAV-382#document-mnq-minute-aggs-quality-audit) documents missing minutes and contract seams in the separate SuperTop continuous series. This run uses only the round 1 archive.
+The same archived MNQ trades file used in the first round. It is not included in this repo.
 
-- Input path on BatTop: `/home/jdavis/hyperion-backups/tg-archive-2026-06-03/mnq_trades_1m.parquet`
+- Input: `mnq_trades_1m.parquet`
 - SHA-256: `6796ff3bccaf585d242a21604943331f072b2362d2e98b4ec0b05eb402bf6f61`
 - Full archive: 320,485 rows, April 30, 2025 at 19:00 through June 1, 2026 at 08:32, source clock.
 - Read `timestamp`, `buy_volume`, `sell_volume`, and `vwap_trade`. Require unique timestamps on the minute grid, nonnegative buy and sell volumes with positive combined volume, and finite positive minute VWAP. The validation excluded 17,468 rows, all with null VWAP.
@@ -22,12 +22,12 @@ The same Tradeguide archived MNQ trades Parquet used in [round 1](/DAV/issues/DA
 
 The archive has no documented time zone or contract ID. The two clock blocks are analytical windows, so exchange session boundaries, holidays, daylight saving adjustments, and contract rolls are unverified for this file. A within-day roll or feed seam could still widen a span. Complete-day selection favors dates with dense capture, and the results describe that retained cohort. Minute VWAP compresses trades into one average per minute. The span and match are properties of those averages. Use these charts for historical description only.
 
-## Reproduce on BatTop
+## Reproduce
 
-From the checkout root, with the existing CPython 3.13.16 and PyArrow 24.0.0 environment:
+From the repo root, with Python 3.13 and PyArrow 24.0.0:
 
 ```bash
-/home/jdavis/hyperion/.venv/bin/python -B data-art/render_session.py
+python3 -B data-art/render_session.py --input mnq_trades_1m.parquet
 ```
 
 The renderer reuses the round 1 SVG helpers, checks the input hash before and after reading, and writes the three files to `data-art/round-3/`. It uses all qualifying dates in sorted order and has no random sampling.

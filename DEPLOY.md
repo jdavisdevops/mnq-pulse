@@ -19,9 +19,9 @@ git push -u origin main
 **Option B – GitHub CLI**
 
 ```bash
-# Install if needed: sudo apt install gh  OR  use ~/.local/bin/gh (already in repo)
+# Install if needed: sudo apt install gh
 gh auth login
-cd /home/jdavis/mnq-pulse
+cd mnq-pulse
 gh repo create mnq-pulse --public --source=. --remote=origin --push
 ```
 

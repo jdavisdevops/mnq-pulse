@@ -1,21 +1,21 @@
 # MNQ data art, archived trades
 
-Three small visual prototypes from one read-only archived MNQ trades file on `battop`. These describe the archive, not a trading signal. Source timestamps are naive in the Parquet schema; the source time zone is not documented, so hour and weekday labels are not converted to Los Angeles time.
+Three small visual prototypes from one read-only archived MNQ trades file. These describe the archive, not a trading signal. Source timestamps are naive in the Parquet schema; the source time zone is not documented, so hour and weekday labels are not converted to Los Angeles time.
 
 ## Pinned input
 
 | Input | Rows | Source timestamp range | SHA-256 |
 |---|---:|---|---|
-| `/home/jdavis/hyperion-backups/tg-archive-2026-06-03/mnq_trades_1m.parquet` | 320,485 | 2025-04-30 19:00 to 2026-06-01 08:32, zone unspecified | `6796ff3bccaf585d242a21604943331f072b2362d2e98b4ec0b05eb402bf6f61` |
+| `mnq_trades_1m.parquet` | 320,485 | 2025-04-30 19:00 to 2026-06-01 08:32, zone unspecified | `6796ff3bccaf585d242a21604943331f072b2362d2e98b4ec0b05eb402bf6f61` |
 
-The columns used are `timestamp`, `buy_volume`, `sell_volume`, and `vwap_trade`. No source file is changed or copied. The input location and layout come from `/home/jdavis/mnq-pulse/docs/DATASETS.md`, checked against the file on 4 Dec 2026.
+The columns used are `timestamp`, `buy_volume`, `sell_volume`, and `vwap_trade`. No source file is changed or copied. The input file is not included in this repo.
 
 ## Reproduce
 
-The existing `/home/jdavis/hyperion/.venv/bin/python` has `pyarrow 24.0.0`. From any directory:
+Needs Python 3 and `pyarrow` 24.0.0. From the repo root:
 
 ```bash
-/home/jdavis/hyperion/.venv/bin/python /home/jdavis/mnq-pulse/data-art/render.py --input /home/jdavis/hyperion-backups/tg-archive-2026-06-03/mnq_trades_1m.parquet --output-dir /home/jdavis/mnq-pulse/data-art
+python3 data-art/render.py --input mnq_trades_1m.parquet --output-dir data-art
 ```
 
 `render.py` is the script for each prototype and writes all three outputs in one run:

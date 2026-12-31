@@ -13,7 +13,7 @@ from xml.sax.saxutils import escape
 import pyarrow.parquet as pq
 
 
-INPUT = Path("/home/jdavis/hyperion-backups/tg-archive-2026-06-03/mnq_trades_1m.parquet")
+INPUT = Path("mnq_trades_1m.parquet")
 WEEKDAYS = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 BG = "#101826"
 INK = "#e9f0f4"
