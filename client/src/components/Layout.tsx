@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
 import { Sun, Moon, Activity, Settings, Bell } from "lucide-react";
 import { useFeed, useReadIds } from "@/lib/feed";
-import PerplexityAttribution from "@/components/PerplexityAttribution";
 
 interface MarketStatus {
   isRTH: boolean;
